@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Parametric Tuning Fork Studio (SCAD &amp; STL)</title>
+  <style>
+    :root {
+      --bg: #0f131a;
+      --panel: #171d27;
+      --panel-2: #1f2735;
+      --text: #e6edf6;
+      --muted: #93a2b8;
+      --accent: #4ea8de;
+      --accent-2: #64dfdf;
+      --border: #2b3648;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      height: 100vh;
+      overflow: hidden;
+    }
+    aside {
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    h1 {
+      font-size: 1.05rem;
+      margin: 0;
+      letter-spacing: 0.01em;
+    }
+    .sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    fieldset {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin: 0;
+    }
+    legend {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent-2);
+      padding: 0 6px;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 88px;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 0.84rem;
+    }
+    .row:last-child { margin-bottom: 0; }
+    label { color: var(--text); }
+    input, select, textarea {
+      width: 100%;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 0.83rem;
+    }
+    textarea {
+      resize: vertical;
+      min-height: 54px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 9px 10px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.primary {
+      background: var(--accent);
+      color: #081018;
+      border-color: transparent;
+    }
+    button.secondary {
+      background: var(--accent-2);
+      color: #071314;
+      border-color: transparent;
+    }
+    button:hover { filter: brightness(1.08); }
+    main {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    #viewport {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+    }
+    .hud {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      gap: 12px;
+    }
+    .card {
+      background: rgba(23, 29, 39, 0.88);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.8rem;
+      pointer-events: auto;
+      max-width: 560px;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      margin-top: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+    th, td {
+      border-bottom: 1px solid var(--border);
+      padding: 3px 6px;
+      text-align: left;
+    }
+    th { color: var(--muted); font-weight: 600; }
+    .hint { color: var(--muted); font-size: 0.75rem; margin-top: 6px; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <aside>
+    <div>
+      <h1>Tuning Fork Studio</h1>
+      <div class="sub">Auto 12-TET note math · contoured handles · SCAD &amp; STL</div>
+    </div>
+
+    <fieldset>
+      <legend>Mode &amp; Notes</legend>
+      <div class="row">
+        <label for="mode">Export / View</label>
+        <select id="mode">
+          <option value="forks">Fork Set</option>
+          <option value="striker">TPU Striker</option>
+          <option value="both_preview">Set + Striker</option>
+          <option value="cal_sweep">440 Hz Sweep</option>
+        </select>
+      </div>
+      <div class="row">
+        <label for="a4Ref">A4 Ref (Hz)</label>
+        <input id="a4Ref" type="number" step="0.5" value="440.0" />
+      </div>
+      <div class="row" style="grid-template-columns: 1fr;">
+        <label for="notesInput">Notes or Hz (e.g. C4, Eb4, G4, A4, 523.25)</label>
+        <textarea id="notesInput">C4, E4, G4, A4, C5</textarea>
+      </div>
+      <div class="row" style="grid-template-columns: 1fr;">
+        <label for="factors">Sweep Factors (440 Hz mode)</label>
+        <input id="factors" value="0.94, 0.97, 1.00, 1.03, 1.06" />
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Material &amp; Calibration</legend>
+      <div class="row">
+        <label for="matRatio">E / rho (x1e6)</label>
+        <input id="matRatio" type="number" step="0.05" value="2.10" />
+      </div>
+      <div class="row">
+        <label for="calFactor">cal_factor</label>
+        <input id="calFactor" type="number" step="0.005" value="1.000" />
+      </div>
+      <div class="row">
+        <label for="minLen">Min prong L (mm)</label>
+        <input id="minLen" type="number" step="1" value="38" />
+      </div>
+      <div class="row">
+        <label for="maxLen">Max prong L (mm)</label>
+        <input id="maxLen" type="number" step="1" value="175" />
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Fork Geometry (mm)</legend>
+      <div class="row">
+        <label for="prongThick">Prong thick (t)</label>
+        <input id="prongThick" type="number" step="0.1" value="5.2" />
+      </div>
+      <div class="row">
+        <label for="prongWidth">Prong width (XY)</label>
+        <input id="prongWidth" type="number" step="0.5" value="10.0" />
+      </div>
+      <div class="row">
+        <label for="prongGap">Prong gap</label>
+        <input id="prongGap" type="number" step="0.5" value="9.0" />
+      </div>
+      <div class="row">
+        <label for="yokeHeight">Yoke height</label>
+        <input id="yokeHeight" type="number" step="0.5" value="14.0" />
+      </div>
+      <div class="row">
+        <label for="stemLength">Handle length</label>
+        <input id="stemLength" type="number" step="1" value="44.0" />
+      </div>
+      <div class="row">
+        <label for="stemDiam">Grip diameter</label>
+        <input id="stemDiam" type="number" step="0.5" value="10.5" />
+      </div>
+      <div class="row">
+        <label for="spacingX">Spacing X</label>
+        <input id="spacingX" type="number" step="1" value="44.0" />
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>TPU Striker (mm)</legend>
+      <div class="row">
+        <label for="headR">Head radius</label>
+        <input id="headR" type="number" step="0.5" value="11.0" />
+      </div>
+      <div class="row">
+        <label for="headT">Head thickness</label>
+        <input id="headT" type="number" step="0.5" value="12.0" />
+      </div>
+      <div class="row">
+        <label for="shaftL">Shaft length</label>
+        <input id="shaftL" type="number" step="1" value="95.0" />
+      </div>
+      <div class="row">
+        <label for="shaftD">Shaft diameter</label>
+        <input id="shaftD" type="number" step="0.5" value="6.5" />
+      </div>
+    </fieldset>
+
+    <div class="actions">
+      <button class="primary" id="exportScad">Export .SCAD</button>
+      <button class="secondary" id="exportStl">Export .STL</button>
+    </div>
+    <button id="resetView">Reset Camera</button>
+  </aside>
+
+  <main>
+    <div id="viewport"></div>
+    <div class="hud">
+      <div class="card">
+        <strong>Auto Note Math &amp; Prong Lengths</strong>
+        <table id="calcTable">
+          <thead><tr><th>Note</th><th>MIDI</th><th>Hz</th><th>Length (mm)</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="hint">Drag to orbit · Scroll to zoom · Right-drag to pan</div>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const el = (id) => document.getElementById(id);
+    const inputs = [
+      'mode', 'a4Ref', 'notesInput', 'factors', 'matRatio', 'calFactor',
+      'minLen', 'maxLen', 'prongThick', 'prongWidth', 'prongGap',
+      'yokeHeight', 'stemLength', 'stemDiam', 'spacingX',
+      'headR', 'headT', 'shaftL', 'shaftD'
+    ];
+
+    const SEMITONES = {
+      C: 0, 'C#': 1, DB: 1, D: 2, 'D#': 3, EB: 3, E: 4,
+      F: 5, 'F#': 6, GB: 6, G: 7, 'G#': 8, AB: 8, A: 9, 'A#': 10, BB: 10, B: 11
+    };
+
+    function parseNoteOrHz(token, a4Ref) {
+      const clean = token.trim();
+      if (!clean) return null;
+
+      const numeric = Number(clean);
+      if (!Number.isNaN(numeric) && numeric > 0) {
+        const midiFloat = 69 + 12 * Math.log2(numeric / a4Ref);
+        const midi = Math.round(midiFloat);
+        const names = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+        const octave = Math.floor(midi / 12) - 1;
+        const label = `${names[((midi % 12) + 12) % 12]}${octave}`;
+        return { label, midi, hz: numeric };
+      }
+
+      const norm = clean.toUpperCase().replace(/♯/g, '#').replace(/♭/g, 'B');
+      const m = norm.match(/^([A-G][#B]?)(-?\d+)$/);
+      if (!m) return null;
+      const semitone = SEMITONES[m[1]];
+      if (semitone === undefined) return null;
+      const octave = parseInt(m[2], 10);
+      const midi = (octave + 1) * 12 + semitone;
+      const hz = a4Ref * Math.pow(2, (midi - 69) / 12);
+      return { label: clean, midi, hz };
+    }
+
+    function getParams() {
+      const a4Ref = Math.max(100, parseFloat(el('a4Ref').value) || 440);
+      const tokens = el('notesInput').value.split(',');
+      const parsed = tokens.map((t) => parseNoteOrHz(t, a4Ref)).filter(Boolean);
+      const notes = parsed.length ? parsed : [{ label: 'A4', midi: 69, hz: a4Ref }];
+
+      const factors = el('factors').value.split(',').map((s) => parseFloat(s.trim())).filter((n) => !Number.isNaN(n) && n > 0);
+
+      return {
+        mode: el('mode').value,
+        a4Ref,
+        notes,
+        freqs: notes.map((n) => n.hz),
+        labels: notes.map((n) => n.label),
+        factors: factors.length ? factors : [1.0],
+        matRatio: Math.max(0.1, parseFloat(el('matRatio').value) || 2.1) * 1e6,
+        calFactor: Math.max(0.2, parseFloat(el('calFactor').value) || 1.0),
+        minLen: parseFloat(el('minLen').value) || 38,
+        maxLen: parseFloat(el('maxLen').value) || 175,
+        prongThick: Math.max(1.5, parseFloat(el('prongThick').value) || 5.2),
+        prongWidth: Math.max(2.0, parseFloat(el('prongWidth').value) || 10.0),
+        prongGap: Math.max(2.0, parseFloat(el('prongGap').value) || 9.0),
+        yokeHeight: Math.max(4.0, parseFloat(el('yokeHeight').value) || 14.0),
+        stemLength: Math.max(14.0, parseFloat(el('stemLength').value) || 44.0),
+        stemDiam: Math.max(4.0, parseFloat(el('stemDiam').value) || 10.5),
+        spacingX: Math.max(15.0, parseFloat(el('spacingX').value) || 44.0),
+        headR: Math.max(4.0, parseFloat(el('headR').value) || 11.0),
+        headT: Math.max(4.0, parseFloat(el('headT').value) || 12.0),
+        shaftL: Math.max(20.0, parseFloat(el('shaftL').value) || 95.0),
+        shaftD: Math.max(3.0, parseFloat(el('shaftD').value) || 6.5)
+      };
+    }
+
+    function calcProngLen(hz, p) {
+      const coeff = Math.pow(1.875104, 2) / (2.0 * Math.PI);
+      const tM = p.prongThick / 1000.0;
+      const lM = Math.sqrt((coeff * tM * Math.sqrt(Math.max(0, p.matRatio / 12.0))) / hz);
+      const lMm = lM * 1000.0 * p.calFactor;
+      return Math.max(p.minLen, Math.min(p.maxLen, lMm));
+    }
+
+    function addBox(parts, w, h, d, x, y, z) {
+      const g = new THREE.BoxGeometry(w, h, d);
+      g.translate(x, y, z);
+      parts.push(g.toNonIndexed());
+    }
+
+    function addSeg(parts, dA, dB, len, h, x, y, z) {
+      const rA = dA / 2;
+      const rB = dB / 2;
+      const shape = new THREE.Shape();
+      shape.moveTo(-rA, 0);
+      shape.lineTo(rA, 0);
+      shape.lineTo(rB, len);
+      shape.lineTo(-rB, len);
+      shape.closePath();
+
+      const g = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false });
+      g.translate(x, y, z);
+      parts.push(g.toNonIndexed());
+    }
+
+    function buildContouredHandle(parts, p, xOffset, yBase) {
+      const L = p.stemLength;
+      const grip = p.stemDiam;
+      const collarD = Math.min(p.prongGap + p.prongThick * 1.35, grip * 1.38);
+      const waistD = grip * 0.84;
+      const pommelD = grip * 1.24;
+      const capD = grip * 0.72;
+
+      const neckL = L * 0.14;
+      const gripL = L * 0.56;
+      const flareL = L * 0.16;
+      const pommelL = L * 0.14;
+
+      addSeg(parts, collarD, waistD, neckL, p.prongWidth, xOffset, yBase - neckL, 0);
+      addSeg(parts, waistD, grip, gripL * 0.55, p.prongWidth, xOffset, yBase - neckL - gripL * 0.55, 0);
+      addSeg(parts, grip, waistD * 1.05, gripL * 0.45, p.prongWidth, xOffset, yBase - neckL - gripL, 0);
+      addSeg(parts, waistD * 1.05, pommelD, flareL, p.prongWidth, xOffset, yBase - neckL - gripL - flareL, 0);
+      addSeg(parts, pommelD, capD, pommelL, p.prongWidth, xOffset, yBase - L, 0);
+
+      const bead = new THREE.CylinderGeometry(pommelD * 0.48, pommelD * 0.48, p.prongWidth * 1.06, 20);
+      bead.rotateX(Math.PI / 2);
+      bead.translate(xOffset, yBase - L + pommelL * 0.55, p.prongWidth / 2);
+      parts.push(bead.toNonIndexed());
+    }
+
+    function buildForkParts(L, p, xOffset, yShift) {
+      const parts = [];
+      const offset = (p.prongGap + p.prongThick) / 2.0;
+      const yokeW = p.prongGap + 2.0 * p.prongThick;
+      const zMid = p.prongWidth / 2.0;
+
+      buildContouredHandle(parts, p, xOffset, yShift - p.yokeHeight);
+      addBox(parts, yokeW, p.yokeHeight, p.prongWidth, xOffset, yShift - p.yokeHeight / 2.0, zMid);
+
+      for (const s of [-1, 1]) {
+        const bodyL = Math.max(8, L - p.prongThick * 0.65);
+        addBox(parts, p.prongThick, bodyL, p.prongWidth, xOffset + s * offset, yShift + bodyL / 2.0, zMid);
+        addSeg(parts, p.prongThick, p.prongThick * 0.72, p.prongThick * 0.65, p.prongWidth, xOffset + s * offset, yShift + bodyL, 0);
+      }
+      return parts;
+    }
+
+    function buildStrikerParts(p, xOffset, yOffset, zBed) {
+      const parts = [];
+      const rShaft = p.shaftD / 2;
+      const rHead = p.headR;
+
+      const shaft = new THREE.CylinderGeometry(rShaft * 1.15, rShaft * 0.92, p.shaftL, 24);
+      shaft.rotateZ(-Math.PI / 2);
+      shaft.translate(xOffset + p.shaftL / 2, yOffset, zBed + rShaft);
+      parts.push(shaft.toNonIndexed());
+
+      const collar = new THREE.CylinderGeometry(rHead * 0.56, rShaft * 1.15, 6, 24);
+      collar.rotateZ(-Math.PI / 2);
+      collar.translate(xOffset + p.shaftL + 2, yOffset, zBed + rShaft * 1.15);
+      parts.push(collar.toNonIndexed());
+
+      const head = new THREE.SphereGeometry(rHead, 24, 16);
+      head.scale(1.15, p.headT / (2 * rHead), 1);
+      head.translate(xOffset + p.shaftL + rHead * 1.05, yOffset, zBed + rHead * 0.85);
+      parts.push(head.toNonIndexed());
+      return parts;
+    }
+
+    function mergeNonIndexed(geometries) {
+      let totalVerts = 0;
+      for (const g of geometries) totalVerts += g.attributes.position.count;
+      const positions = new Float32Array(totalVerts * 3);
+      let ptr = 0;
+      for (const g of geometries) {
+        const pos = g.attributes.position.array;
+        positions.set(pos, ptr);
+        ptr += pos.length;
+      }
+      const out = new THREE.BufferGeometry();
+      out.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      out.computeVertexNormals();
+      return out;
+    }
+
+    function buildModelGeometry(p) {
+      const parts = [];
+      const rows = [];
+
+      if (p.mode === 'striker') {
+        const totalL = p.shaftL + p.headR * 2.1;
+        parts.push(...buildStrikerParts(p, -totalL / 2, 0, 0));
+        rows.push({ name: 'TPU Striker', midi: '-', hz: '-', len: totalL.toFixed(1) });
+      } else if (p.mode === 'cal_sweep') {
+        const baseL = calcProngLen(p.a4Ref, p);
+        const n = p.factors.length;
+        const minSpacing = Math.max(p.spacingX, p.prongGap + 2 * p.prongThick + 12);
+        p.factors.forEach((f, i) => {
+          const L = baseL * f;
+          const x = (i - (n - 1) / 2) * minSpacing;
+          parts.push(...buildForkParts(L, p, x, 0));
+          rows.push({ name: `x${f.toFixed(2)}`, midi: '69', hz: p.a4Ref.toFixed(1), len: L.toFixed(1) });
+        });
+      } else {
+        const n = p.notes.length;
+        const lengths = p.notes.map((item) => calcProngLen(item.hz, p));
+        const maxL = Math.max(...lengths);
+        const minSpacing = Math.max(p.spacingX, p.prongGap + 2 * p.prongThick + 10);
+        p.notes.forEach((item, i) => {
+          const L = lengths[i];
+          const x = (i - (n - 1) / 2) * minSpacing;
+          const yShift = (maxL - L) * 0.25;
+          parts.push(...buildForkParts(L, p, x, yShift));
+          rows.push({ name: item.label, midi: item.midi, hz: item.hz.toFixed(2), len: L.toFixed(1) });
+        });
+        if (p.mode === 'both_preview') {
+          const totalL = p.shaftL + p.headR * 2.1;
+          parts.push(...buildStrikerParts(p, -totalL / 2, -p.yokeHeight - p.stemLength - p.headR - 18, 0));
+        }
+      }
+
+      return { geometry: mergeNonIndexed(parts), rows };
+    }
+
+    function geometryToBinarySTL(geometry) {
+      const pos = geometry.attributes.position;
+      const triCount = pos.count / 3;
+      const buf = new ArrayBuffer(84 + triCount * 50);
+      const view = new DataView(buf);
+      view.setUint32(80, triCount, true);
+
+      const vA = new THREE.Vector3();
+      const vB = new THREE.Vector3();
+      const vC = new THREE.Vector3();
+      const cb = new THREE.Vector3();
+      const ab = new THREE.Vector3();
+      let offset = 84;
+
+      for (let i = 0; i < triCount; i++) {
+        vA.fromBufferAttribute(pos, i * 3);
+        vB.fromBufferAttribute(pos, i * 3 + 1);
+        vC.fromBufferAttribute(pos, i * 3 + 2);
+        cb.subVectors(vC, vB);
+        ab.subVectors(vA, vB);
+        cb.cross(ab).normalize();
+
+        view.setFloat32(offset, cb.x, true);
+        view.setFloat32(offset + 4, cb.y, true);
+        view.setFloat32(offset + 8, cb.z, true);
+        const verts = [vA, vB, vC];
+        let vo = offset + 12;
+        for (const v of verts) {
+          view.setFloat32(vo, v.x, true);
+          view.setFloat32(vo + 4, v.y, true);
+          view.setFloat32(vo + 8, v.z, true);
+          vo += 12;
+        }
+        view.setUint16(offset + 48, 0, true);
+        offset += 50;
+      }
+      return buf;
+    }
+
+    function generateSCAD(p) {
+      const freqsStr = `[${p.freqs.map((n) => n.toFixed(2)).join(', ')}]`;
+      const labelsStr = `[${p.labels.map((s) => `"${s.replace(/"/g, '')}"`).join(', ')}]`;
+      const factorsStr = `[${p.factors.map((n) => n.toFixed(3)).join(', ')}]`;
+      const scadMode = p.mode === 'cal_sweep' ? 'forks' : p.mode;
+      const minSpacing = Math.max(p.spacingX, p.prongGap + 2 * p.prongThick + 12);
+
+      return `// Generated by Parametric Tuning Fork Studio (auto 12-TET note math)
+part = "${scadMode}";
+a4_ref = ${p.a4Ref.toFixed(2)};
+frequencies = ${freqsStr};
+labels = ${labelsStr};
+sweep_factors = ${factorsStr};
+
+mat_ratio_e_rho = ${p.matRatio.toExponential(3)};
+cal_factor = ${p.calFactor.toFixed(4)};
+
+prong_width = ${p.prongWidth.toFixed(2)};
+prong_thick = ${p.prongThick.toFixed(2)};
+prong_gap = ${p.prongGap.toFixed(2)};
+yoke_height = ${p.yokeHeight.toFixed(2)};
+stem_length = ${p.stemLength.toFixed(2)};
+stem_diam = ${p.stemDiam.toFixed(2)};
+spacing_x = ${minSpacing.toFixed(2)};
+min_prong_len = ${p.minLen.toFixed(2)};
+max_prong_len = ${p.maxLen.toFixed(2)};
+
+striker_head_r = ${p.headR.toFixed(2)};
+striker_head_t = ${p.headT.toFixed(2)};
+striker_shaft_l = ${p.shaftL.toFixed(2)};
+striker_shaft_d = ${p.shaftD.toFixed(2)};
+
+$fn = 36;
+
+function calc_prong_len(freq) =
+    let(
+        coeff = pow(1.875104, 2) / (2.0 * PI),
+        t_m = prong_thick / 1000.0,
+        l_m = sqrt((coeff * t_m * sqrt(mat_ratio_e_rho / 12.0)) / max(freq, 1.0)),
+        l_mm = l_m * 1000.0 * cal_factor
+    )
+    max(min_prong_len, min(max_prong_len, l_mm));
+
+module contoured_handle() {
+    collar_d = min(prong_gap + prong_thick * 1.35, stem_diam * 1.38);
+    waist_d  = stem_diam * 0.84;
+    pommel_d = stem_diam * 1.24;
+    cap_d    = stem_diam * 0.72;
+
+    neck_l   = stem_length * 0.14;
+    grip_l   = stem_length * 0.56;
+    flare_l  = stem_length * 0.16;
+    pommel_l = stem_length * 0.14;
+
+    linear_extrude(height = prong_width)
+        hull() {
+            translate([0, -neck_l * 0.5]) square([collar_d, neck_l], center = true);
+            translate([0, -neck_l - grip_l * 0.5]) square([waist_d, grip_l], center = true);
+        }
+    linear_extrude(height = prong_width)
+        hull() {
+            translate([0, -neck_l - grip_l * 0.65]) square([stem_diam, grip_l * 0.5], center = true);
+            translate([0, -neck_l - grip_l - flare_l * 0.5]) square([pommel_d, flare_l], center = true);
+        }
+    translate([0, -stem_length + pommel_l * 0.5, prong_width / 2])
+        cylinder(h = prong_width * 1.06, d = pommel_d, center = true);
+    linear_extrude(height = prong_width)
+        hull() {
+            translate([0, -stem_length + pommel_l * 0.5]) square([pommel_d * 0.9, pommel_l], center = true);
+            translate([0, -stem_length]) circle(d = cap_d);
+        }
+}
+
+module tuning_fork(freq, label, len_override = -1) {
+    L = len_override > 0 ? len_override : calc_prong_len(freq);
+    offset = (prong_gap + prong_thick) / 2.0;
+    yoke_w = prong_gap + 2.0 * prong_thick;
+
+    union() {
+        translate([0, -yoke_height, 0])
+            contoured_handle();
+        translate([0, -yoke_height / 2.0, prong_width / 2.0])
+            cube([yoke_w, yoke_height, prong_width], center = true);
+        for (s = [-1, 1]) {
+            translate([s * offset, L / 2.0, prong_width / 2.0])
+                cube([prong_thick, L, prong_width], center = true);
+        }
+        translate([0, -yoke_height * 0.55, prong_width - 0.01])
+            linear_extrude(height = 0.61)
+                text(label, size = 4.0, halign = "center", valign = "center");
+    }
+}
+
+module tpu_striker_bed() {
+    r_shaft = striker_shaft_d / 2;
+    translate([striker_shaft_l / 2, 0, r_shaft])
+        rotate([0, 90, 0])
+            cylinder(h = striker_shaft_l, d1 = striker_shaft_d * 0.92, d2 = striker_shaft_d * 1.15, center = true);
+    translate([striker_shaft_l + 2, 0, r_shaft * 1.15])
+        rotate([0, 90, 0])
+            cylinder(h = 6, d1 = striker_shaft_d * 1.15, d2 = striker_head_r * 1.12, center = true);
+    translate([striker_shaft_l + striker_head_r * 1.05, 0, striker_head_r * 0.85])
+        scale([1.15, striker_head_t / (2 * striker_head_r), 1])
+            sphere(r = striker_head_r);
+}
+
+${p.mode === 'cal_sweep' ? `
+base_ref = calc_prong_len(a4_ref);
+for (i = [0 : len(sweep_factors) - 1]) {
+    f = sweep_factors[i];
+    x = (i - (len(sweep_factors) - 1) / 2.0) * spacing_x;
+    translate([x, 0, 0])
+        tuning_fork(a4_ref, str(f), base_ref * f);
+}
+` : `
+if (part == "forks") {
+    n = len(frequencies);
+    for (i = [0 : n - 1]) {
+        x = (i - (n - 1) / 2.0) * spacing_x;
+        translate([x, 0, 0])
+            tuning_fork(frequencies[i], labels[i]);
+    }
+} else if (part == "striker") {
+    translate([-(striker_shaft_l + striker_head_r * 2.1) / 2, 0, 0])
+        tpu_striker_bed();
+} else {
+    n = len(frequencies);
+    for (i = [0 : n - 1]) {
+        x = (i - (n - 1) / 2.0) * spacing_x;
+        translate([x, 0, 0])
+            tuning_fork(frequencies[i], labels[i]);
+    }
+    translate([-(striker_shaft_l + striker_head_r * 2.1) / 2, -yoke_height - stem_length - striker_head_r - 18, 0])
+        tpu_striker_bed();
+}
+`}
+`;
+    }
+
+    function downloadBlob(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    const container = el('viewport');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0f131a);
+
+    const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.5, 2500);
+    const controls = new OrbitControls(camera, container);
+    controls.enableDamping = true;
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.3);
+    dirLight.position.set(160, 220, 180);
+    scene.add(dirLight);
+    const grid = new THREE.GridHelper(460, 46, 0x2b3648, 0x1b2330);
+    grid.rotation.x = Math.PI / 2;
+    scene.add(grid);
+
+    const material = new THREE.MeshStandardMaterial({
+      color: 0x64dfdf,
+      roughness: 0.42,
+      metalness: 0.08
+    });
+    let currentMesh = null;
+    let currentGeom = null;
+
+    function resetCamera() {
+      if (!currentMesh) return;
+      const box = new THREE.Box3().setFromObject(currentMesh);
+      const size = box.getSize(new THREE.Vector3());
+      const center = box.getCenter(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z, 60);
+      camera.position.set(center.x + maxDim * 0.35, center.y - maxDim * 1.15, center.z + maxDim * 0.95);
+      controls.target.copy(center);
+      controls.update();
+    }
+
+    function updateScene() {
+      const p = getParams();
+      const { geometry, rows } = buildModelGeometry(p);
+      if (currentMesh) scene.remove(currentMesh);
+      currentGeom = geometry;
+      currentMesh = new THREE.Mesh(geometry, material);
+      scene.add(currentMesh);
+
+      const tbody = el('calcTable').querySelector('tbody');
+      tbody.innerHTML = rows.map((r) => `<tr><td>${r.name}</td><td>${r.midi}</td><td>${r.hz}</td><td>${r.len}</td></tr>`).join('');
+    }
+
+    inputs.forEach((id) => el(id).addEventListener('input', updateScene));
+    el('resetView').addEventListener('click', resetCamera);
+
+    el('exportScad').addEventListener('click', () => {
+      const p = getParams();
+      downloadBlob(`tuning_forks_${p.mode}.scad`, generateSCAD(p), 'text/plain;charset=utf-8');
+    });
+
+    el('exportStl').addEventListener('click', () => {
+      const p = getParams();
+      const stlBuf = geometryToBinarySTL(currentGeom);
+      downloadBlob(`tuning_forks_${p.mode}.stl`, stlBuf, 'application/octet-stream');
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    });
+
+    updateScene();
+    resetCamera();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
